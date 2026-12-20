@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نواقص الوكلاء</title>
+<meta name="theme-color" content="#0f766e">
+<meta name="description" content="تسجيل النواقص اليومية والشهرية لكل وكيل">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="النواقص">
+<style>
+  :root{
+    --bg:#f4f6f5; --card:#fff; --ink:#1c2321; --muted:#6b7672; --line:#e3e8e6;
+    --brand:#0f766e; --brand-soft:#e6f3f1; --monthly:#7c3aed; --monthly-soft:#f1ebfd;
+    --free:#b45309; --free-soft:#fdf3e6; --danger:#c62828; --ok:#2e7d32;
+    --radius:14px; --nav:64px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#111615; --card:#1a201f; --ink:#e8eeec; --muted:#93a19c; --line:#2a3331;
+      --brand:#2dd4bf; --brand-soft:#123331; --monthly:#a78bfa; --monthly-soft:#251d3b;
+      --free:#f59e0b; --free-soft:#33260f; --danger:#ef5350; --ok:#66bb6a; }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif;font-size:16px}
+  button,input,select,textarea{font:inherit;color:inherit}
+  header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;
+    padding:calc(env(safe-area-inset-top) + 10px) 14px 10px}
+  @media (prefers-color-scheme: dark){ header{background:#0d3d39} }
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .topbar h1{margin:0;font-size:1.15rem}
+  .datebar{display:flex;align-items:center;justify-content:space-between;margin-top:8px;
+    background:rgba(255,255,255,.14);border-radius:12px;padding:4px}
+  .datebar button{background:none;border:0;color:#fff;font-size:1.4rem;width:44px;height:40px;border-radius:10px}
+  .datebar button:active{background:rgba(255,255,255,.2)}
+  .datebar .d{text-align:center;line-height:1.25}
+  .datebar .d b{display:block;font-size:1rem}
+  .datebar .d small{opacity:.85;font-size:.8rem}
+  .chip-today{background:#fff;color:var(--brand);border:0;border-radius:20px;padding:4px 12px;font-size:.85rem;font-weight:600}
+  main{padding:12px 12px calc(var(--nav) + 90px + env(safe-area-inset-bottom))}
+  .view{display:none}.view.on{display:block}
+  .sec-title{display:flex;align-items:center;gap:8px;margin:18px 4px 8px;font-size:.95rem;color:var(--muted);font-weight:700}
+  .sec-title .dot{width:10px;height:10px;border-radius:50%}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:10px;overflow:hidden}
+  .card-h{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer}
+  .card-h .name{flex:1;font-weight:700}
+  .card-h .name small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
+  .badge{min-width:26px;height:26px;padding:0 8px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;
+    font-size:.85rem;font-weight:700;background:var(--brand-soft);color:var(--brand)}
+  .badge.m{background:var(--monthly-soft);color:var(--monthly)}
+  .badge.f{background:var(--free-soft);color:var(--free)}
+  .badge.zero{background:var(--line);color:var(--muted)}
+  .icon-btn{background:none;border:0;width:38px;height:38px;border-radius:10px;font-size:1.15rem;display:inline-flex;align-items:center;justify-content:center}
+  .icon-btn:active{background:var(--line)}
+  .card-b{border-top:1px solid var(--line)}
+  .card.closed .card-b{display:none}
+  .item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line)}
+  .item:last-of-type{border-bottom:0}
+  .chk{width:26px;height:26px;border-radius:8px;border:2px solid var(--muted);background:none;flex:none;display:flex;align-items:center;justify-content:center;font-size:.9rem;color:#fff}
+  .item.done .chk{background:var(--ok);border-color:var(--ok)}
+  .item .t{flex:1;min-width:0;cursor:pointer}
+  .item .t b{font-weight:600;word-break:break-word}
+  .item .t small{display:block;color:var(--muted);font-size:.78rem}
+  .item.done .t b{text-decoration:line-through;color:var(--muted)}
+  .qty{font-weight:700;color:var(--brand);white-space:nowrap;font-size:.95rem}
+  .item.done .qty{color:var(--muted)}
+  .from-old{font-size:.7rem;background:var(--free-soft);color:var(--free);border-radius:6px;padding:1px 6px;margin-inline-start:6px}
+  .add-row{display:flex;gap:6px;padding:8px 10px;background:var(--bg)}
+  .add-row input{min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 10px}
+  .add-row input.n{flex:1}
+  .add-row input.q{width:64px;text-align:center}
+  .add-row button{border:0;background:var(--brand);color:#fff;border-radius:10px;width:44px;font-size:1.3rem}
+  .card.m .add-row button{background:var(--monthly)}
+  .card.f .add-row button{background:var(--free)}
+  .empty{color:var(--muted);text-align:center;padding:26px 10px;font-size:.95rem}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
+  .pill{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:7px 12px;font-size:.85rem}
+  .pill.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+  .summary div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+  .summary b{display:block;font-size:1.3rem}
+  .summary small{color:var(--muted);font-size:.75rem}
+  nav{position:fixed;bottom:0;left:0;right:0;z-index:6;height:calc(var(--nav) + env(safe-area-inset-bottom));
+    padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line);display:flex}
+  nav button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);font-size:.75rem}
+  nav button span{font-size:1.35rem}
+  nav button.on{color:var(--brand);font-weight:700}
+  .fab{position:fixed;left:18px;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));z-index:6;width:58px;height:58px;border-radius:50%;
+    border:0;background:var(--brand);color:#fff;font-size:2rem;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+  .list-row{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line)}
+  .list-row:last-child{border-bottom:0}
+  .list-row .grow{flex:1;min-width:0}
+  .list-row small{color:var(--muted);display:block;font-size:.8rem}
+  .tag{font-size:.72rem;border-radius:6px;padding:2px 7px;font-weight:700}
+  .tag.d{background:var(--brand-soft);color:var(--brand)}
+  .tag.m{background:var(--monthly-soft);color:var(--monthly)}
+  .btn{border:0;border-radius:12px;padding:12px 16px;background:var(--brand);color:#fff;font-weight:700;width:100%}
+  .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .btn.danger{background:var(--danger)}
+  .stack{display:grid;gap:10px}
+  .hint{color:var(--muted);font-size:.85rem;line-height:1.7}
+  /* modal */
+  .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:none;align-items:flex-end;justify-content:center}
+  .backdrop.on{display:flex}
+  .sheet{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+    max-height:90vh;overflow:auto;animation:up .18s ease-out}
+  @keyframes up{from{transform:translateY(40px);opacity:.5}to{transform:none;opacity:1}}
+  .sheet h2{margin:0 0 14px;font-size:1.15rem}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:5px}
+  .field input,.field select,.field textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 12px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
+  .seg button{flex:1;border:0;background:none;padding:9px;border-radius:9px}
+  .seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.12);font-weight:700}
+  .actions{display:flex;gap:8px;margin-top:6px}
+  .toast{position:fixed;bottom:calc(var(--nav) + 90px);left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:12px;
+    z-index:30;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
+  .toast.on{opacity:1}
+  .install{background:var(--brand-soft);border:1px solid var(--brand);border-radius:12px;padding:12px;margin-bottom:10px;font-size:.9rem;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <div class="topbar">
+    <h1>📋 نواقص الوكلاء</h1>
+    <button class="chip-today" id="btnToday">اليوم</button>
+  </div>
+  <div class="datebar" id="datebar">
+    <button id="nextDay" aria-label="اليوم التالي">›</button>
+    <div class="d"><b id="dateMain"></b><small id="dateSub"></small></div>
+    <button id="prevDay" aria-label="اليوم السابق">‹</button>
+  </div>
+</header>
+
+<main>
+  <!-- النواقص -->
+  <section class="view on" id="v-list">
+    <div id="installHint"></div>
+    <div class="summary" id="summary"></div>
+    <div class="toolbar">
+      <button class="pill" id="fltEmpty">إخفاء الوكلاء بلا نواقص</button>
+      <button class="pill" id="fltDone">إخفاء المستلم</button>
+      <button class="pill" id="btnCarry">↩ ترحيل غير المستلم</button>
+      <button class="pill" id="btnShareAll">مشاركة الكل</button>
+    </div>
+    <div id="listBody"></div>
+  </section>
+
+  <!-- الوكلاء -->
+  <section class="view" id="v-agents">
+    <div class="toolbar">
+      <button class="pill on" data-af="all">الكل</button>
+      <button class="pill" data-af="daily">يومي</button>
+      <button class="pill" data-af="monthly">شهري</button>
+    </div>
+    <div class="card" id="agentsBody"></div>
+    <button class="btn" id="btnAddAgent">＋ إضافة وكيل</button>
+  </section>
+
+  <!-- السجل -->
+  <section class="view" id="v-history">
+    <div class="card" id="historyBody"></div>
+  </section>
+
+  <!-- الإعدادات -->
+  <section class="view" id="v-settings">
+    <div class="stack">
+      <div class="card" style="padding:14px">
+        <b>النسخ الاحتياطي</b>
+        <p class="hint">البيانات محفوظة على هذا الجهاز فقط. احفظ نسخة احتياطية بين فترة وأخرى، ويمكنك نقلها لجهاز آخر.</p>
+        <div class="stack">
+          <button class="btn" id="btnExport">⬇ حفظ نسخة احتياطية</button>
+          <button class="btn ghost" id="btnImport">⬆ استرجاع نسخة احتياطية</button>
+          <input type="file" id="fileImport" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <div class="card" style="padding:14px">
+        <b>طريقة التثبيت على الشاشة</b>
+        <p class="hint">
+          <b>آيفون (Safari):</b> زر المشاركة ⬆ ثم «إضافة إلى الشاشة الرئيسية».<br>
+          <b>أندرويد (Chrome):</b> القائمة ⋮ ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».
+        </p>
+      </div>
+      <div class="card" style="padding:14px">
+        <b>حذف البيانات</b>
+        <p class="hint">حذف السجلات القديمة المستلمة يخفف الحجم، أو احذف كل شيء للبدء من جديد.</p>
+        <div class="stack">
+          <button class="btn ghost" id="btnCleanOld">حذف المستلم الأقدم من 60 يوماً</button>
+          <button class="btn danger" id="btnWipe">حذف كل البيانات</button>
+        </div>
+      </div>
+      <p class="hint" style="text-align:center" id="stats"></p>
+    </div>
+  </section>
+</main>
+
+<button class="fab" id="fab" aria-label="إضافة نقص">＋</button>
+
+<nav>
+  <button class="on" data-v="list"><span>🧾</span>النواقص</button>
+  <button data-v="agents"><span>👥</span>الوكلاء</button>
+  <button data-v="history"><span>🗓️</span>السجل</button>
+  <button data-v="settings"><span>⚙️</span>الإعدادات</button>
+</nav>
+
+<div class="backdrop" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<datalist id="dlItems"></datalist>
+
+<script>
+"use strict";
+/* ========== التخزين ========== */
+const KEY = "nawaqes_v1";
+const NONE = "__none__"; // بضائع بدون وكيل
+let db = load();
+function load(){
+  try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && d.agents && d.items) return d; }catch(e){}
+  return { agents:[], items:[], prefs:{hideEmpty:false, hideDone:false} };
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(db)); }
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+/* ========== التاريخ ========== */
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseYmd = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const todayStr = () => ymd(new Date());
+let curDate = todayStr();
+const monthOf = s => s.slice(0,7);
+const fmtDay = s => parseYmd(s).toLocaleDateString("ar", {weekday:"long", day:"numeric", month:"long"});
+const fmtFull = s => parseYmd(s).toLocaleDateString("ar", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+const fmtMonth = m => parseYmd(m+"-01").toLocaleDateString("ar", {month:"long", year:"numeric"});
+
+/* ========== أدوات ========== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("on"),1800); }
+const agentById = id => db.agents.find(a => a.id === id);
+const sortAr = (a,b) => a.name.localeCompare(b.name, "ar");
+
+/* الفترة التي يتبعها الوكيل: يومي = التاريخ، شهري = الشهر */
+function periodFor(agentId, dateStr = curDate){
+  const a = agentById(agentId);
+  return (a && a.type === "monthly") ? monthOf(dateStr) : dateStr;
+}
+function itemsFor(agentId, dateStr = curDate){
+  const p = periodFor(agentId, dateStr);
+  return db.items.filter(i => i.agentId === agentId && i.period === p)
+    .sort((a,b) => (a.done - b.done) || (a.createdAt - b.createdAt));
+}
+function qtyText(i){ return [i.qty, i.unit].filter(Boolean).join(" "); }
+
+/* ========== شاشة النواقص ========== */
+const closedCards = new Set(JSON.parse(localStorage.getItem("closedCards") || "[]"));
+function renderList(){
+  $("#dateMain").textContent = fmtDay(curDate);
+  const isToday = curDate === todayStr();
+  $("#dateSub").textContent = isToday ? "اليوم" : parseYmd(curDate).getFullYear();
+  $("#btnToday").style.visibility = isToday ? "hidden" : "visible";
+  $("#fltEmpty").classList.toggle("on", db.prefs.hideEmpty);
+  $("#fltDone").classList.toggle("on", db.prefs.hideDone);
+
+  const daily = db.agents.filter(a => a.type !== "monthly").sort(sortAr);
+  const monthly = db.agents.filter(a => a.type === "monthly").sort(sortAr);
+
+  let html = "";
+  let total = 0, done = 0;
+  const count = list => { total += list.length; done += list.filter(i=>i.done).length; };
+
+  const section = (title, color, agents, cls) => {
+    let out = "";
+    for(const a of agents){
+      const its = itemsFor(a.id); count(its);
+      if(db.prefs.hideEmpty && !its.some(i=>!i.done)) continue;
+      out += card(a.id, a.name, a.phone ? a.phone : "", its, cls);
+    }
+    if(!agents.length) return "";
+    return `<div class="sec-title"><span class="dot" style="background:${color}"></span>${title}</div>` +
+      (out || `<div class="empty" style="padding:10px">لا توجد نواقص</div>`);
+  };
+
+  html += section("الوكلاء اليوميون", "var(--brand)", daily, "");
+  html += section(`الوكلاء الشهريون · ${fmtMonth(monthOf(curDate))}`, "var(--monthly)", monthly, "m");
+
+  const free = itemsFor(NONE); count(free);
+  html += `<div class="sec-title"><span class="dot" style="background:var(--free)"></span>بضائع بدون وكيل</div>`;
+  html += card(NONE, "بضائع عامة", "غير مرتبطة بوكيل", free, "f");
+
+  if(!db.agents.length){
+    html = `<div class="empty">👋 أهلاً بك<br>ابدأ بإضافة الوكلاء من تبويب <b>الوكلاء</b>،<br>أو سجّل بضائع بدون وكيل مباشرة.</div>` + html;
+  }
+  $("#listBody").innerHTML = html;
+  $("#summary").innerHTML = `<div><b>${total}</b><small>إجمالي النواقص</small></div>
+    <div><b style="color:var(--danger)">${total-done}</b><small>متبقي</small></div>
+    <div><b style="color:var(--ok)">${done}</b><small>تم استلامه</small></div>`;
+}
+
+function card(agentId, name, sub, its, cls){
+  const visible = db.prefs.hideDone ? its.filter(i=>!i.done) : its;
+  const remaining = its.filter(i=>!i.done).length;
+  const open = !closedCards.has(agentId);
+  const badgeCls = remaining ? (cls || "") : "zero";
+  const rows = visible.map(i => {
+    const old = i.carriedFrom ? `<span class="from-old">مُرحّل</span>` : "";
+    return `<div class="item ${i.done?"done":""}" data-id="${i.id}">
+      <button class="chk" data-act="toggle">${i.done?"✓":""}</button>
+      <div class="t" data-act="edit"><b>${esc(i.name)}</b>${old}${i.note?`<small>${esc(i.note)}</small>`:""}</div>
+      <span class="qty">${esc(qtyText(i))}</span>
+    </div>`;
+  }).join("");
+  return `<div class="card ${cls} ${open?"":"closed"}" data-agent="${agentId}">
+    <div class="card-h" data-act="fold">
+      <span class="badge ${badgeCls}">${remaining}</span>
+      <div class="name">${esc(name)}${sub?`<small>${esc(sub)}</small>`:""}</div>
+      ${its.length ? `<button class="icon-btn" data-act="share" title="إرسال القائمة">📤</button>` : ""}
+      <span style="color:var(--muted)">${open?"▾":"◂"}</span>
+    </div>
+    <div class="card-b">
+      ${rows || `<div class="empty" style="padding:12px">لا توجد نواقص مسجلة</div>`}
+      <form class="add-row" data-act="add">
+        <input class="n" name="n" placeholder="اسم الصنف" list="dlItems" autocomplete="off" required>
+        <input class="q" name="q" placeholder="الكمية" inputmode="decimal" autocomplete="off">
+        <button type="submit" aria-label="إضافة">＋</button>
+      </form>
+    </div>
+  </div>`;
+}
+
+function addItem(agentId, name, qty, unit="", note=""){
+  name = name.trim(); if(!name) return;
+  db.items.push({ id:uid(), agentId, name, qty:(qty||"").trim(), unit:(unit||"").trim(), note:(note||"").trim(),
+    period: periodFor(agentId), done:false, createdAt:Date.now() });
+  save();
+}
+
+/* أحداث القائمة */
+$("#listBody").addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if(!el) return;
+  const cardEl = el.closest(".card"); const agentId = cardEl && cardEl.dataset.agent;
+  const act = el.dataset.act;
+  if(act === "fold"){
+    if(e.target.closest("[data-act=share]")) return;
+    closedCards.has(agentId) ? closedCards.delete(agentId) : closedCards.add(agentId);
+    localStorage.setItem("closedCards", JSON.stringify([...closedCards]));
+    renderList();
+  } else if(act === "share"){
+    e.stopPropagation(); shareAgent(agentId);
+  } else if(act === "toggle"){
+    const it = db.items.find(i => i.id === el.closest(".item").dataset.id);
+    it.done = !it.done; it.doneAt = it.done ? Date.now() : null; save(); renderList();
+  } else if(act === "edit"){
+    itemModal(db.items.find(i => i.id === el.closest(".item").dataset.id));
+  }
+});
+$("#listBody").addEventListener("focusin", e => {
+  if(e.target.matches(".add-row .n")) fillSuggestions(e.target.closest(".card").dataset.agent);
+});
+$("#listBody").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = e.target, agentId = f.closest(".card").dataset.agent;
+  addItem(agentId, f.n.value, f.q.value);
+  renderList();
+  const nf = document.querySelector(`.card[data-agent="${agentId}"] .add-row .n`);
+  if(nf) nf.focus();
+});
+
+/* اقتراحات أسماء الأصناف من التسجيلات السابقة */
+function fillSuggestions(agentId){
+  const counts = new Map();
+  for(const i of db.items){
+    if(agentId && i.agentId !== agentId) continue;
+    counts.set(i.name, (counts.get(i.name)||0) + 1);
+  }
+  const names = [...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,80).map(x=>x[0]);
+  $("#dlItems").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
+}
+
+/* ========== المشاركة / واتساب ========== */
+function listText(agentId){
+  const a = agentById(agentId);
+  const its = itemsFor(agentId).filter(i => !i.done);
+  if(!its.length) return "";
+  const when = (a && a.type === "monthly") ? `شهر ${fmtMonth(monthOf(curDate))}` : fmtFull(curDate);
+  let t = `السلام عليكم${a ? " " + a.name : ""}\nالنواقص المطلوبة (${when}):\n`;
+  its.forEach((i,n) => { t += `${n+1}- ${i.name}${qtyText(i) ? " × " + qtyText(i) : ""}${i.note ? " (" + i.note + ")" : ""}\n`; });
+  return t.trim();
+}
+function normPhone(p){
+  let d = String(p||"").replace(/[^\d+]/g,"").replace(/^\+/, "").replace(/^00/, "");
+  return d;
+}
+async function shareText(text, phone){
+  if(!text){ toast("لا توجد نواقص غير مستلمة للإرسال"); return; }
+  if(phone){ window.open(`https://wa.me/${normPhone(phone)}?text=${encodeURIComponent(text)}`, "_blank"); return; }
+  if(navigator.share){ try{ await navigator.share({text}); return; }catch(e){ if(e.name==="AbortError") return; } }
+  try{ await navigator.clipboard.writeText(text); toast("تم نسخ القائمة"); }
+  catch(e){ window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank"); }
+}
+function shareAgent(agentId){
+  const a = agentById(agentId);
+  const text = listText(agentId);
+  if(!text){ toast("لا توجد نواقص غير مستلمة للإرسال"); return; }
+  openModal(`<h2>إرسال نواقص ${esc(a ? a.name : "البضائع العامة")}</h2>
+    <div class="field"><textarea id="shTxt" rows="9">${esc(text)}</textarea></div>
+    <div class="stack">
+      ${a && a.phone ? `<button class="btn" id="shWa">إرسال واتساب إلى ${esc(a.phone)}</button>` : ""}
+      <button class="btn ${a && a.phone ? "ghost" : ""}" id="shAny">مشاركة / نسخ</button>
+      <button class="btn ghost" data-close>إغلاق</button>
+    </div>`);
+  const wa = $("#shWa"); if(wa) wa.onclick = () => { shareText($("#shTxt").value, a.phone); closeModal(); };
+  $("#shAny").onclick = () => { shareText($("#shTxt").value); closeModal(); };
+}
+$("#btnShareAll").onclick = () => {
+  const parts = [];
+  for(const a of [...db.agents].sort(sortAr)){
+    const its = itemsFor(a.id).filter(i=>!i.done);
+    if(its.length) parts.push(`▪ ${a.name}${a.type==="monthly"?" (شهري)":""}:\n` + its.map(i=>`- ${i.name}${qtyText(i)?" × "+qtyText(i):""}`).join("\n"));
+  }
+  const free = itemsFor(NONE).filter(i=>!i.done);
+  if(free.length) parts.push(`▪ بدون وكيل:\n` + free.map(i=>`- ${i.name}${qtyText(i)?" × "+qtyText(i):""}`).join("\n"));
+  shareText(parts.length ? `نواقص ${fmtFull(curDate)}\n\n` + parts.join("\n\n") : "");
+};
+
+/* ========== ترحيل غير المستلم ========== */
+$("#btnCarry").onclick = () => {
+  const cands = db.items.filter(i => {
+    if(i.done) return false;
+    const target = periodFor(i.agentId);
+    return i.period < target; // فترات سابقة فقط
+  });
+  if(!cands.length){ toast("لا توجد نواقص سابقة غير مستلمة"); return; }
+  if(!confirm(`سيتم نقل ${cands.length} صنف غير مستلم من الأيام/الأشهر السابقة إلى ${fmtDay(curDate)}. متابعة؟`)) return;
+  for(const i of cands){ i.carriedFrom = i.carriedFrom || i.period; i.period = periodFor(i.agentId); }
+  save(); renderList(); toast(`تم ترحيل ${cands.length} صنف`);
+};
+$("#fltEmpty").onclick = () => { db.prefs.hideEmpty = !db.prefs.hideEmpty; save(); renderList(); };
+$("#fltDone").onclick = () => { db.prefs.hideDone = !db.prefs.hideDone; save(); renderList(); };
+
+/* ========== نافذة الصنف (إضافة/تعديل) ========== */
+function agentOptions(sel){
+  const opt = (v,l) => `<option value="${v}" ${v===sel?"selected":""}>${esc(l)}</option>`;
+  const d = db.agents.filter(a=>a.type!=="monthly").sort(sortAr);
+  const m = db.agents.filter(a=>a.type==="monthly").sort(sortAr);
+  return opt(NONE, "— بدون وكيل —") +
+    (d.length ? `<optgroup label="يومي">${d.map(a=>opt(a.id,a.name)).join("")}</optgroup>` : "") +
+    (m.length ? `<optgroup label="شهري">${m.map(a=>opt(a.id,a.name)).join("")}</optgroup>` : "");
+}
+function itemModal(item){
+  const isNew = !item;
+  const it = item || { agentId: NONE, name:"", qty:"", unit:"", note:"" };
+  openModal(`<h2>${isNew ? "إضافة نقص" : "تعديل الصنف"}</h2>
+    <form id="fItem">
+      <div class="field"><label>الوكيل</label><select name="agent">${agentOptions(it.agentId)}</select></div>
+      <div class="field"><label>اسم الصنف</label><input name="name" required list="dlItems" autocomplete="off" value="${esc(it.name)}"></div>
+      <div class="row2">
+        <div class="field"><label>الكمية</label><input name="qty" inputmode="decimal" value="${esc(it.qty)}"></div>
+        <div class="field"><label>الوحدة</label><input name="unit" list="dlUnits" placeholder="كرتون، حبة…" value="${esc(it.unit)}"></div>
+      </div>
+      <datalist id="dlUnits"><option value="حبة"><option value="كرتون"><option value="علبة"><option value="كيس"><option value="ربطة"><option value="كيلو"><option value="لتر"><option value="درزن"><option value="شدة"></datalist>
+      <div class="field"><label>ملاحظة</label><input name="note" value="${esc(it.note)}"></div>
+      ${!isNew ? `<p class="hint">مسجل في: ${it.period.length===7 ? "شهر " + fmtMonth(it.period) : fmtFull(it.period)}${it.carriedFrom ? " · مُرحّل من " + esc(it.carriedFrom) : ""}</p>` : ""}
+      <div class="actions">
+        <button class="btn" type="submit">${isNew ? "إضافة" : "حفظ"}</button>
+        ${!isNew ? `<button class="btn danger" type="button" id="delItem" style="width:auto">حذف</button>` : ""}
+        <button class="btn ghost" type="button" data-close style="width:auto">إلغاء</button>
+      </div>
+    </form>`);
+  const f = $("#fItem");
+  fillSuggestions(null);
+  if(isNew) setTimeout(()=>f.name.focus(), 50);
+  f.onsubmit = e => {
+    e.preventDefault();
+    const agentId = f.agent.value;
+    if(isNew){ addItem(agentId, f.name.value, f.qty.value, f.unit.value, f.note.value); }
+    else{
+      if(it.agentId !== agentId){ it.agentId = agentId; it.period = periodFor(agentId); }
+      Object.assign(it, { name:f.name.value.trim(), qty:f.qty.value.trim(), unit:f.unit.value.trim(), note:f.note.value.trim() });
+      save();
+    }
+    closedCards.delete(agentId);
+    closeModal(); renderList(); toast(isNew ? "تمت الإضافة" : "تم الحفظ");
+  };
+  const del = $("#delItem");
+  if(del) del.onclick = () => { if(confirm("حذف هذا الصنف؟")){ db.items = db.items.filter(x => x !== it); save(); closeModal(); renderList(); } };
+}
+$("#fab").onclick = () => {
+  if(document.querySelector("#v-agents.on")) agentModal(); else itemModal();
+};
+
+/* ========== الوكلاء ========== */
+let agentFilter = "all";
+document.querySelectorAll("[data-af]").forEach(b => b.onclick = () => {
+  agentFilter = b.dataset.af;
+  document.querySelectorAll("[data-af]").forEach(x => x.classList.toggle("on", x === b));
+  renderAgents();
+});
+function renderAgents(){
+  const list = db.agents.filter(a => agentFilter === "all" || (agentFilter === "monthly" ? a.type === "monthly" : a.type !== "monthly")).sort(sortAr);
+  $("#agentsBody").innerHTML = list.length ? list.map(a => {
+    const open = db.items.filter(i => i.agentId === a.id && !i.done).length;
+    return `<div class="list-row" data-id="${a.id}">
+      <div class="grow"><b>${esc(a.name)}</b> <span class="tag ${a.type==="monthly"?"m":"d"}">${a.type==="monthly"?"شهري":"يومي"}</span>
+        <small>${esc(a.phone || "بدون رقم")}${a.notes ? " · " + esc(a.notes) : ""}${open ? ` · ${open} غير مستلم` : ""}</small></div>
+      ${a.phone ? `<a class="icon-btn" href="tel:${esc(a.phone)}" style="text-decoration:none">📞</a>` : ""}
+      <button class="icon-btn" data-edit>✏️</button>
+    </div>`;
+  }).join("") : `<div class="empty">لا يوجد وكلاء بعد</div>`;
+}
+$("#agentsBody").addEventListener("click", e => {
+  if(e.target.closest("[data-edit]")) agentModal(agentById(e.target.closest(".list-row").dataset.id));
+});
+$("#btnAddAgent").onclick = () => agentModal();
+function agentModal(agent){
+  const isNew = !agent;
+  const a = agent || { name:"", phone:"", type:"daily", notes:"" };
+  let type = a.type || "daily";
+  openModal(`<h2>${isNew ? "وكيل جديد" : "تعديل الوكيل"}</h2>
+    <form id="fAgent">
+      <div class="field"><label>اسم الوكيل / الشركة</label><input name="name" required value="${esc(a.name)}"></div>
+      <div class="field"><label>نوع الوكيل</label>
+        <div class="seg" id="segType">
+          <button type="button" data-t="daily" class="${type!=="monthly"?"on":""}">يومي</button>
+          <button type="button" data-t="monthly" class="${type==="monthly"?"on":""}">شهري</button>
+        </div>
+        <p class="hint" style="margin:6px 2px 0">اليومي: قائمة نواقص لكل يوم. الشهري: قائمة واحدة تتجمع طوال الشهر.</p>
+      </div>
+      <div class="field"><label>رقم الجوال (مع رمز الدولة للواتساب، مثال 9665xxxxxxxx)</label><input name="phone" type="tel" inputmode="tel" dir="ltr" value="${esc(a.phone)}"></div>
+      <div class="field"><label>ملاحظات (مثلاً: يوم الزيارة)</label><input name="notes" value="${esc(a.notes)}"></div>
+      <div class="actions">
+        <button class="btn" type="submit">${isNew ? "إضافة" : "حفظ"}</button>
+        ${!isNew ? `<button class="btn danger" type="button" id="delAgent" style="width:auto">حذف</button>` : ""}
+        <button class="btn ghost" type="button" data-close style="width:auto">إلغاء</button>
+      </div>
+    </form>`);
+  const f = $("#fAgent");
+  $("#segType").onclick = e => { const b = e.target.closest("[data-t]"); if(!b) return; type = b.dataset.t;
+    $("#segType").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); };
+  if(isNew) setTimeout(()=>f.name.focus(), 50);
+  f.onsubmit = e => {
+    e.preventDefault();
+    const data = { name:f.name.value.trim(), phone:f.phone.value.trim(), notes:f.notes.value.trim(), type };
+    if(isNew){ db.agents.push({ id:uid(), ...data }); }
+    else{
+      const typeChanged = a.type !== type;
+      Object.assign(a, data);
+      if(typeChanged){ // نقل النواقص غير المستلمة للفترة الصحيحة
+        db.items.filter(i => i.agentId === a.id && !i.done).forEach(i => {
+          i.period = type === "monthly" ? i.period.slice(0,7) : (i.period.length === 7 ? (monthOf(curDate) === i.period ? curDate : i.period + "-01") : i.period);
+        });
+      }
+    }
+    save(); closeModal(); renderAgents(); renderList(); toast(isNew ? "تمت إضافة الوكيل" : "تم الحفظ");
+  };
+  const del = $("#delAgent");
+  if(del) del.onclick = () => {
+    const n = db.items.filter(i => i.agentId === a.id).length;
+    if(!confirm(`حذف الوكيل «${a.name}»${n ? ` مع ${n} صنف مسجل له` : ""}؟ لا يمكن التراجع.`)) return;
+    db.agents = db.agents.filter(x => x !== a);
+    db.items = db.items.filter(i => i.agentId !== a.id);
+    save(); closeModal(); renderAgents(); renderList();
+  };
+}
+
+/* ========== السجل ========== */
+function renderHistory(){
+  const days = new Map();
+  for(const i of db.items){
+    const key = i.period;
+    const r = days.get(key) || { total:0, open:0 };
+    r.total++; if(!i.done) r.open++;
+    days.set(key, r);
+  }
+  const keys = [...days.keys()].sort().reverse();
+  $("#historyBody").innerHTML = keys.length ? keys.map(k => {
+    const r = days.get(k), isMonth = k.length === 7;
+    return `<div class="list-row" data-k="${k}" style="cursor:pointer">
+      <div class="grow"><b>${isMonth ? "الشهريون · " + fmtMonth(k) : fmtFull(k)}</b>
+      <small>${r.total} صنف${r.open ? ` · <span style="color:var(--danger)">${r.open} غير مستلم</span>` : " · تم استلام الكل ✓"}</small></div>
+      <span style="color:var(--muted)">◂</span></div>`;
+  }).join("") : `<div class="empty">لا يوجد سجل بعد</div>`;
+}
+$("#historyBody").addEventListener("click", e => {
+  const r = e.target.closest("[data-k]"); if(!r) return;
+  const k = r.dataset.k;
+  curDate = k.length === 7 ? (monthOf(todayStr()) === k ? todayStr() : k + "-01") : k;
+  showView("list");
+});
+
+/* ========== الإعدادات ========== */
+function renderSettings(){
+  $("#stats").textContent = `${db.agents.length} وكيل · ${db.items.length} صنف مسجل`;
+}
+$("#btnExport").onclick = () => {
+  const blob = new Blob([JSON.stringify(db, null, 1)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `نواقص-نسخة-${todayStr()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+};
+$("#btnImport").onclick = () => $("#fileImport").click();
+$("#fileImport").onchange = async e => {
+  const file = e.target.files[0]; if(!file) return;
+  try{
+    const d = JSON.parse(await file.text());
+    if(!d.agents || !d.items) throw 0;
+    if(!confirm(`استرجاع ${d.agents.length} وكيل و ${d.items.length} صنف؟ سيتم استبدال البيانات الحالية.`)) return;
+    db = { prefs:{hideEmpty:false, hideDone:false}, ...d }; save(); renderAll(); toast("تم الاسترجاع");
+  }catch(err){ alert("الملف غير صالح"); }
+  e.target.value = "";
+};
+$("#btnCleanOld").onclick = () => {
+  const lim = ymd(new Date(Date.now() - 60*864e5));
+  const old = db.items.filter(i => i.done && (i.period.length === 7 ? i.period + "-31" : i.period) < lim);
+  if(!old.length){ toast("لا توجد سجلات قديمة"); return; }
+  if(!confirm(`حذف ${old.length} صنف مستلم قديم؟`)) return;
+  db.items = db.items.filter(i => !old.includes(i)); save(); renderAll();
+};
+$("#btnWipe").onclick = () => {
+  if(!confirm("حذف كل الوكلاء والنواقص نهائياً؟")) return;
+  if(!confirm("تأكيد أخير: لا يمكن التراجع. هل حفظت نسخة احتياطية؟")) return;
+  db = { agents:[], items:[], prefs:{hideEmpty:false, hideDone:false} }; save(); renderAll();
+};
+
+/* ========== التنقل والنوافذ ========== */
+function showView(v){
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  $("#datebar").style.display = v === "list" ? "" : "none";
+  $("#btnToday").style.display = v === "list" ? "" : "none";
+  $("#fab").style.display = (v === "list" || v === "agents") ? "" : "none";
+  ({list:renderList, agents:renderAgents, history:renderHistory, settings:renderSettings})[v]();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showView(b.dataset.v));
+function shiftDay(n){ const d = parseYmd(curDate); d.setDate(d.getDate()+n); curDate = ymd(d); renderList(); }
+$("#prevDay").onclick = () => shiftDay(-1);
+$("#nextDay").onclick = () => shiftDay(1);
+$("#btnToday").onclick = () => { curDate = todayStr(); renderList(); };
+
+function openModal(html){ $("#sheet").innerHTML = html; $("#modal").classList.add("on"); }
+function closeModal(){ $("#modal").classList.remove("on"); $("#sheet").innerHTML = ""; }
+$("#modal").addEventListener("click", e => { if(e.target.id === "modal" || e.target.closest("[data-close]")) closeModal(); });
+document.addEventListener("keydown", e => { if(e.key === "Escape") closeModal(); });
+
+/* عند فتح التطبيق في يوم جديد ارجع لليوم الحالي */
+let lastToday = todayStr();
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "visible" && todayStr() !== lastToday){
+    if(curDate === lastToday) curDate = todayStr();
+    lastToday = todayStr(); renderList();
+  }
+});
+
+/* ========== التثبيت ========== */
+let deferredPrompt = null;
+const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault(); deferredPrompt = e;
+  if(!standalone && !localStorage.getItem("hideInstall")){
+    $("#installHint").innerHTML = `<div class="install">ثبّت التطبيق على الشاشة الرئيسية ليعمل كتطبيق مستقل.
+      <div class="actions"><button class="btn" id="doInstall">تثبيت</button><button class="btn ghost" id="noInstall" style="width:auto">لاحقاً</button></div></div>`;
+    $("#doInstall").onclick = async () => { deferredPrompt.prompt(); await deferredPrompt.userChoice; $("#installHint").innerHTML = ""; };
+    $("#noInstall").onclick = () => { localStorage.setItem("hideInstall","1"); $("#installHint").innerHTML = ""; };
+  }
+});
+if(!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent) && !localStorage.getItem("hideInstall")){
+  $("#installHint").innerHTML = `<div class="install">لتثبيت التطبيق على الآيفون: اضغط زر المشاركة ⬆ في Safari ثم اختر «إضافة إلى الشاشة الرئيسية».
+    <div class="actions"><button class="btn ghost" id="noInstall">حسناً</button></div></div>`;
+  $("#noInstall").onclick = () => { localStorage.setItem("hideInstall","1"); $("#installHint").innerHTML = ""; };
+}
+if("serviceWorker" in navigator && location.protocol !== "file:"){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+
+function renderAll(){ renderList(); renderAgents(); renderHistory(); renderSettings(); }
+renderList();
+</script>
+</body>
+</html>
