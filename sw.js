@@ -1,5 +1,5 @@
 // يحفظ ملفات التطبيق ليعمل بدون إنترنت. غيّر رقم النسخة عند تعديل الملفات.
-const CACHE = "nawaqes-v2";
+const CACHE = "nawaqes-v3";
 const FILES = ["./", "index.html", "manifest.json",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 

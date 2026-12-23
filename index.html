@@ -5,6 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>نواقص الوكلاء</title>
 <meta name="theme-color" content="#0f766e">
+<script>
+/* الوضع: auto (حسب الجهاز) أو light أو dark — يُطبّق قبل رسم الصفحة لتجنب الوميض */
+(function(){
+  var mq = window.matchMedia("(prefers-color-scheme: dark)");
+  window.applyTheme = function(){
+    var pref = localStorage.getItem("theme") || "auto";
+    var dark = pref === "dark" || (pref === "auto" && mq.matches);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    var m = document.querySelector('meta[name="theme-color"]');
+    if(m) m.setAttribute("content", dark ? "#0d3d39" : "#0f766e");
+  };
+  applyTheme();
+  (mq.addEventListener ? mq.addEventListener("change", applyTheme) : mq.addListener(applyTheme));
+})();
+</script>
 <meta name="description" content="تسجيل النواقص اليومية والشهرية لكل وكيل">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
@@ -20,18 +35,17 @@
     --free:#b45309; --free-soft:#fdf3e6; --danger:#c62828; --ok:#2e7d32;
     --radius:14px; --nav:64px;
   }
-  @media (prefers-color-scheme: dark){
-    :root{ --bg:#111615; --card:#1a201f; --ink:#e8eeec; --muted:#93a19c; --line:#2a3331;
+  :root[data-theme=dark]{ --bg:#111615; --card:#1a201f; --ink:#e8eeec; --muted:#93a19c; --line:#2a3331;
       --brand:#2dd4bf; --brand-soft:#123331; --monthly:#a78bfa; --monthly-soft:#251d3b;
-      --free:#f59e0b; --free-soft:#33260f; --danger:#ef5350; --ok:#66bb6a; }
-  }
+      --free:#f59e0b; --free-soft:#33260f; --danger:#ef5350; --ok:#66bb6a; color-scheme:dark; }
+  :root[data-theme=light]{ color-scheme:light; }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--ink);
     font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif;font-size:16px}
   button,input,select,textarea{font:inherit;color:inherit}
   header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;
     padding:calc(env(safe-area-inset-top) + 10px) 14px 10px}
-  @media (prefers-color-scheme: dark){ header{background:#0d3d39} }
+  [data-theme=dark] header{background:#0d3d39}
   .topbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .topbar h1{margin:0;font-size:1.15rem}
   .datebar{display:flex;align-items:center;justify-content:space-between;margin-top:8px;
@@ -174,6 +188,15 @@
   <!-- الإعدادات -->
   <section class="view" id="v-settings">
     <div class="stack">
+      <div class="card" style="padding:14px">
+        <b>المظهر</b>
+        <div class="seg" id="segTheme" style="margin-top:10px">
+          <button type="button" data-th="light">☀️ نهاري</button>
+          <button type="button" data-th="dark">🌙 ليلي</button>
+          <button type="button" data-th="auto">⚙️ تلقائي</button>
+        </div>
+        <p class="hint" style="margin:8px 2px 0">التلقائي يتبع إعداد الجوال.</p>
+      </div>
       <div class="card" style="padding:14px">
         <b>النسخ الاحتياطي</b>
         <p class="hint">البيانات محفوظة على هذا الجهاز فقط. احفظ نسخة احتياطية بين فترة وأخرى، ويمكنك نقلها لجهاز آخر.</p>
@@ -630,7 +653,14 @@ $("#historyBody").addEventListener("click", e => {
 /* ========== الإعدادات ========== */
 function renderSettings(){
   $("#stats").textContent = `${db.agents.length} وكيل · ${db.items.length} صنف مسجل`;
+  const pref = localStorage.getItem("theme") || "auto";
+  document.querySelectorAll("#segTheme [data-th]").forEach(b => b.classList.toggle("on", b.dataset.th === pref));
 }
+$("#segTheme").onclick = e => {
+  const b = e.target.closest("[data-th]"); if(!b) return;
+  localStorage.setItem("theme", b.dataset.th);
+  applyTheme(); renderSettings();
+};
 $("#btnExport").onclick = () => {
   const blob = new Blob([JSON.stringify(db, null, 1)], {type:"application/json"});
   const a = document.createElement("a");
