@@ -73,7 +73,10 @@
   .add-row{display:flex;gap:6px;padding:8px 10px;background:var(--bg)}
   .add-row input{min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 10px}
   .add-row input.n{flex:1}
-  .add-row input.q{width:64px;text-align:center}
+  .add-row input.q{width:58px;text-align:center}
+  .add-row input.p{width:64px;text-align:center}
+  .price{display:block;color:var(--muted);font-size:.75rem;font-weight:400;text-align:left;direction:ltr;unicode-bidi:isolate}
+  .card-h .total{font-size:.8rem;color:var(--muted);white-space:nowrap}
   .add-row button{border:0;background:var(--brand);color:#fff;border-radius:10px;width:44px;font-size:1.3rem}
   .card.m .add-row button{background:var(--monthly)}
   .card.f .add-row button{background:var(--free)}
@@ -256,6 +259,22 @@ function itemsFor(agentId, dateStr = curDate){
     .sort((a,b) => (a.done - b.done) || (a.createdAt - b.createdAt));
 }
 function qtyText(i){ return [i.qty, i.unit].filter(Boolean).join(" "); }
+/* الأرقام: تقبل الأرقام العربية ٠-٩ والفاصلة العربية */
+function num(v){
+  const s = String(v ?? "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".");
+  const n = parseFloat(s); return isFinite(n) ? n : NaN;
+}
+const money = n => (Math.round(n * 100) / 100).toLocaleString("en-US", {maximumFractionDigits:2});
+/* إجمالي الصنف = الكمية × سعر الوحدة (إن لم تُكتب كمية تُحسب 1) */
+function lineTotal(i){
+  const p = num(i.price); if(isNaN(p)) return NaN;
+  const q = num(i.qty); return p * (isNaN(q) ? 1 : q);
+}
+function sumTotal(list){
+  let t = 0, any = false;
+  for(const i of list){ const v = lineTotal(i); if(!isNaN(v)){ t += v; any = true; } }
+  return any ? t : NaN;
+}
 
 /* ========== شاشة النواقص ========== */
 const closedCards = new Set(JSON.parse(localStorage.getItem("closedCards") || "[]"));
@@ -271,8 +290,8 @@ function renderList(){
   const monthly = db.agents.filter(a => a.type === "monthly").sort(sortAr);
 
   let html = "";
-  let total = 0, done = 0;
-  const count = list => { total += list.length; done += list.filter(i=>i.done).length; };
+  let total = 0, done = 0; const all = [];
+  const count = list => { total += list.length; done += list.filter(i=>i.done).length; all.push(...list); };
 
   const section = (title, color, agents, cls) => {
     let out = "";
@@ -300,6 +319,8 @@ function renderList(){
   $("#summary").innerHTML = `<div><b>${total}</b><small>إجمالي النواقص</small></div>
     <div><b style="color:var(--danger)">${total-done}</b><small>متبقي</small></div>
     <div><b style="color:var(--ok)">${done}</b><small>تم استلامه</small></div>`;
+  const cost = sumTotal(all);
+  if(!isNaN(cost)) $("#summary").innerHTML += `<div style="grid-column:1/-1"><b>${money(cost)}</b><small>إجمالي قيمة النواقص (يومي + الشهر الحالي)</small></div>`;
 }
 
 function card(agentId, name, sub, its, cls){
@@ -312,13 +333,15 @@ function card(agentId, name, sub, its, cls){
     return `<div class="item ${i.done?"done":""}" data-id="${i.id}">
       <button class="chk" data-act="toggle">${i.done?"✓":""}</button>
       <div class="t" data-act="edit"><b>${esc(i.name)}</b>${old}${i.note?`<small>${esc(i.note)}</small>`:""}</div>
-      <span class="qty">${esc(qtyText(i))}</span>
+      <span class="qty">${esc(qtyText(i))}${priceText(i)}</span>
     </div>`;
   }).join("");
+  const cost = sumTotal(its);
   return `<div class="card ${cls} ${open?"":"closed"}" data-agent="${agentId}">
     <div class="card-h" data-act="fold">
       <span class="badge ${badgeCls}">${remaining}</span>
       <div class="name">${esc(name)}${sub?`<small>${esc(sub)}</small>`:""}</div>
+      ${!isNaN(cost) ? `<span class="total">${money(cost)}</span>` : ""}
       ${its.length ? `<button class="icon-btn" data-act="share" title="إرسال القائمة">📤</button>` : ""}
       <span style="color:var(--muted)">${open?"▾":"◂"}</span>
     </div>
@@ -327,15 +350,21 @@ function card(agentId, name, sub, its, cls){
       <form class="add-row" data-act="add">
         <input class="n" name="n" placeholder="اسم الصنف" list="dlItems" autocomplete="off" required>
         <input class="q" name="q" placeholder="الكمية" inputmode="decimal" autocomplete="off">
+        <input class="p" name="p" placeholder="السعر" inputmode="decimal" autocomplete="off">
         <button type="submit" aria-label="إضافة">＋</button>
       </form>
     </div>
   </div>`;
 }
 
-function addItem(agentId, name, qty, unit="", note=""){
+function priceText(i){
+  const p = num(i.price); if(isNaN(p)) return "";
+  const t = lineTotal(i), q = num(i.qty);
+  return `<span class="price">${!isNaN(q) && q !== 1 ? `${money(p)} × ${money(q)} = ${money(t)}` : money(p)}</span>`;
+}
+function addItem(agentId, name, qty, unit="", note="", price=""){
   name = name.trim(); if(!name) return;
-  db.items.push({ id:uid(), agentId, name, qty:(qty||"").trim(), unit:(unit||"").trim(), note:(note||"").trim(),
+  db.items.push({ id:uid(), agentId, name, qty:(qty||"").trim(), unit:(unit||"").trim(), note:(note||"").trim(), price:(price||"").trim(),
     period: periodFor(agentId), done:false, createdAt:Date.now() });
   save();
 }
@@ -365,7 +394,7 @@ $("#listBody").addEventListener("focusin", e => {
 $("#listBody").addEventListener("submit", e => {
   e.preventDefault();
   const f = e.target, agentId = f.closest(".card").dataset.agent;
-  addItem(agentId, f.n.value, f.q.value);
+  addItem(agentId, f.n.value, f.q.value, "", "", f.p.value);
   renderList();
   const nf = document.querySelector(`.card[data-agent="${agentId}"] .add-row .n`);
   if(nf) nf.focus();
@@ -454,7 +483,7 @@ function agentOptions(sel){
 }
 function itemModal(item){
   const isNew = !item;
-  const it = item || { agentId: NONE, name:"", qty:"", unit:"", note:"" };
+  const it = item || { agentId: NONE, name:"", qty:"", unit:"", note:"", price:"" };
   openModal(`<h2>${isNew ? "إضافة نقص" : "تعديل الصنف"}</h2>
     <form id="fItem">
       <div class="field"><label>الوكيل</label><select name="agent">${agentOptions(it.agentId)}</select></div>
@@ -464,6 +493,8 @@ function itemModal(item){
         <div class="field"><label>الوحدة</label><input name="unit" list="dlUnits" placeholder="كرتون، حبة…" value="${esc(it.unit)}"></div>
       </div>
       <datalist id="dlUnits"><option value="حبة"><option value="كرتون"><option value="علبة"><option value="كيس"><option value="ربطة"><option value="كيلو"><option value="لتر"><option value="درزن"><option value="شدة"></datalist>
+      <div class="field"><label>سعر الوحدة</label><input name="price" inputmode="decimal" autocomplete="off" value="${esc(it.price)}"></div>
+      <p class="hint" id="lineTot" style="margin-top:-6px"></p>
       <div class="field"><label>ملاحظة</label><input name="note" value="${esc(it.note)}"></div>
       ${!isNew ? `<p class="hint">مسجل في: ${it.period.length===7 ? "شهر " + fmtMonth(it.period) : fmtFull(it.period)}${it.carriedFrom ? " · مُرحّل من " + esc(it.carriedFrom) : ""}</p>` : ""}
       <div class="actions">
@@ -475,13 +506,16 @@ function itemModal(item){
   const f = $("#fItem");
   fillSuggestions(null);
   if(isNew) setTimeout(()=>f.name.focus(), 50);
+  const showTot = () => { const t = lineTotal({ qty:f.qty.value, price:f.price.value });
+    $("#lineTot").textContent = isNaN(t) ? "" : `الإجمالي: ${money(t)}`; };
+  f.qty.oninput = f.price.oninput = showTot; showTot();
   f.onsubmit = e => {
     e.preventDefault();
     const agentId = f.agent.value;
-    if(isNew){ addItem(agentId, f.name.value, f.qty.value, f.unit.value, f.note.value); }
+    if(isNew){ addItem(agentId, f.name.value, f.qty.value, f.unit.value, f.note.value, f.price.value); }
     else{
       if(it.agentId !== agentId){ it.agentId = agentId; it.period = periodFor(agentId); }
-      Object.assign(it, { name:f.name.value.trim(), qty:f.qty.value.trim(), unit:f.unit.value.trim(), note:f.note.value.trim() });
+      Object.assign(it, { name:f.name.value.trim(), qty:f.qty.value.trim(), unit:f.unit.value.trim(), note:f.note.value.trim(), price:f.price.value.trim() });
       save();
     }
     closedCards.delete(agentId);
